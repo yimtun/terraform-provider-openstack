@@ -1,6 +1,8 @@
 name: Build hostoverride provider
 
 on:
+  push:
+    branches: [hostoverride-v2.1.0]
   workflow_dispatch:
 
 permissions:
@@ -99,3 +101,13 @@ jobs:
             docker.io/${{ env.DOCKERHUB_USERNAME }}/terraform-provider-openstack:sha-${{ github.sha }}
             ${{ env.TCR_REGISTRY }}/${{ env.TCR_IMAGE }}:hostoverride-v2.1.0
             ${{ env.TCR_REGISTRY }}/${{ env.TCR_IMAGE }}:sha-${{ github.sha }}
+
+      - name: Verify published platforms
+        shell: bash
+        run: |
+          for repo in "docker.io/$DOCKERHUB_USERNAME/terraform-provider-openstack" "$TCR_REGISTRY/$TCR_IMAGE"; do
+            for tag in hostoverride-v2.1.0 "sha-$GITHUB_SHA"; do
+              docker buildx imagetools inspect --raw "$repo:$tag" |
+                jq -e '([.manifests[].platform | select(.os == "linux") | .architecture] | unique) == ["amd64","arm64"]'
+            done
+          done

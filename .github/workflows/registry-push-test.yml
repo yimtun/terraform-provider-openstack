@@ -1,8 +1,6 @@
 name: Test registry push
 
 on:
-  push:
-    branches: [hostoverride-v2.1.0]
   workflow_dispatch:
 
 permissions:
