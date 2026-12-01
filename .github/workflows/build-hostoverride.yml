@@ -13,6 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
+        os: [linux, darwin]
         arch: [amd64, arm64]
     steps:
       - uses: actions/checkout@v4
@@ -34,17 +35,20 @@ jobs:
         working-directory: provider
         env:
           CGO_ENABLED: '0'
-          GOOS: linux
+          GOOS: ${{ matrix.os }}
           GOARCH: ${{ matrix.arch }}
         run: |
           test -f ../gophercloud-utils/terraform/auth/hostoverride.go
           go build -mod=readonly -o terraform-provider-openstack .
-          tar -czf ../terraform-provider-openstack-linux-${GOARCH}.tar.gz terraform-provider-openstack
+          go version -m terraform-provider-openstack | grep -F "GOOS=$GOOS"
+          go version -m terraform-provider-openstack | grep -F "GOARCH=$GOARCH"
+          file terraform-provider-openstack
+          tar -czf ../terraform-provider-openstack-${GOOS}-${GOARCH}.tar.gz terraform-provider-openstack
 
       - uses: actions/upload-artifact@v4
         with:
-          name: terraform-provider-openstack-linux-${{ matrix.arch }}
-          path: terraform-provider-openstack-linux-${{ matrix.arch }}.tar.gz
+          name: terraform-provider-openstack-${{ matrix.os }}-${{ matrix.arch }}
+          path: terraform-provider-openstack-${{ matrix.os }}-${{ matrix.arch }}.tar.gz
           if-no-files-found: error
 
   publish:
@@ -57,21 +61,24 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: terraform-provider-openstack-linux-*
+          pattern: terraform-provider-openstack-*
           path: artifacts
           merge-multiple: true
 
       - name: Prepare image context
         run: |
           for arch in amd64 arm64; do
-            mkdir -p "image/$arch"
-            tar -xzf "artifacts/terraform-provider-openstack-linux-${arch}.tar.gz" -C "image/$arch"
-            test -x "image/$arch/terraform-provider-openstack"
+            for os in linux darwin; do
+              mkdir -p "image/$arch/$os"
+              tar -xzf "artifacts/terraform-provider-openstack-${os}-${arch}.tar.gz" -C "image/$arch/$os"
+              test -x "image/$arch/$os/terraform-provider-openstack"
+            done
           done
           cat > image/Dockerfile <<'DOCKERFILE'
           FROM scratch
           ARG TARGETARCH
-          COPY ${TARGETARCH}/terraform-provider-openstack /usr/local/bin/terraform-provider-openstack
+          COPY ${TARGETARCH}/darwin/terraform-provider-openstack /providers/darwin/terraform-provider-openstack
+          COPY ${TARGETARCH}/linux/terraform-provider-openstack /usr/local/bin/terraform-provider-openstack
           ENTRYPOINT ["/usr/local/bin/terraform-provider-openstack"]
           DOCKERFILE
 
