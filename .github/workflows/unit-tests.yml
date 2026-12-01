@@ -1,5 +1,9 @@
 name: Unit Testing
-on: [push, pull_request]
+on:
+  push:
+    branches-ignore: [hostoverride-v2.1.0]
+    tags: ['**']
+  pull_request:
 
 jobs:
   test:
